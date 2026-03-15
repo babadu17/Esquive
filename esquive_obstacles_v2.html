@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Esquive les Obstacles</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body { 
+      overflow: hidden; 
+      touch-action: none;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    
+    #game { 
+      width: 100vw; 
+      height: 100vh; 
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    
+    /* Étoiles d'arrière-plan */
+    .star {
+      position: absolute;
+      background: white;
+      border-radius: 50%;
+      animation: twinkle 3s infinite;
+    }
+    
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.8; }
+    }
+    
+    #player {
+      width: 45px;
+      height: 45px;
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      border-radius: 50%;
+      position: absolute;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      box-shadow: 0 8px 25px rgba(245, 87, 108, 0.6),
+                  0 0 0 3px rgba(255, 255, 255, 0.3);
+      transition: transform 0.05s;
+    }
+    
+    #player::after {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.4);
+      border-radius: 50%;
+      top: 8px;
+      left: 8px;
+    }
+    
+    .obstacle {
+      width: 55px;
+      height: 55px;
+      background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+      position: absolute;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(250, 112, 154, 0.5),
+                  0 0 0 2px rgba(255, 255, 255, 0.2);
+      animation: rotate 2s linear infinite;
+    }
+    
+    @keyframes rotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    
+    .bonus {
+      width: 45px;
+      height: 45px;
+      position: absolute;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      animation: pulse 1s ease-in-out infinite;
+      box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+    }
+    
+    .bonus-shield {
+      background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      box-shadow: 0 0 25px rgba(79, 172, 254, 0.8);
+    }
+    
+    .bonus-slow {
+      background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+      box-shadow: 0 0 25px rgba(67, 233, 123, 0.8);
+    }
+    
+    .bonus-points {
+      background: linear-gradient(135deg, #ffd89b 0%, #19547b 100%);
+      box-shadow: 0 0 25px rgba(255, 216, 155, 0.8);
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+    
+    .shield-active {
+      box-shadow: 0 8px 25px rgba(79, 172, 254, 0.8),
+                  0 0 0 4px rgba(79, 172, 254, 0.4) !important;
+      animation: shield-pulse 0.5s ease-in-out infinite;
+    }
+    
+    @keyframes shield-pulse {
+      0%, 100% { box-shadow: 0 8px 25px rgba(79, 172, 254, 0.8), 0 0 0 4px rgba(79, 172, 254, 0.4); }
+      50% { box-shadow: 0 8px 25px rgba(79, 172, 254, 1), 0 0 0 6px rgba(79, 172, 254, 0.6); }
+    }
+    
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 100;
+    }
+    
+    #score, #highScore {
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(10px);
+      padding: 12px 20px;
+      border-radius: 20px;
+      color: white;
+      font-weight: 600;
+      font-size: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
+    
+    #highScore {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+    
+    #startScreen, #gameOver {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+    }
+    
+    .menu {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 40px;
+      border-radius: 25px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 90%;
+      width: 350px;
+    }
+    
+    .menu h1 {
+      font-size: 32px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    
+    .menu h2 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #2C2C2A;
+      margin-bottom: 15px;
+    }
+    
+    .menu p {
+      font-size: 16px;
+      color: #5F5E5A;
+      margin-bottom: 25px;
+      line-height: 1.5;
+    }
+    
+    .stats {
+      display: flex;
+      gap: 15px;
+      margin: 20px 0;
+    }
+    
+    .stat-box {
+      flex: 1;
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      padding: 15px;
+      border-radius: 15px;
+      color: white;
+    }
+    
+    .stat-label {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-bottom: 5px;
+    }
+    
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+    }
+    
+    button {
+      padding: 15px 40px;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 50px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border: none;
+      color: white;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+      transition: all 0.3s;
+      margin: 5px;
+    }
+    
+    button:active {
+      transform: translateY(2px);
+      box-shadow: 0 4px 10px rgba(102, 126, 234, 0.4);
+    }
+    
+    button:hover {
+      box-shadow: 0 12px 30px rgba(102, 126, 234, 0.5);
+    }
+    
+    .secondary-btn {
+      background: rgba(102, 126, 234, 0.15);
+      color: #667eea;
+      box-shadow: none;
+    }
+    
+    .controls {
+      margin-top: 20px;
+      padding: 15px;
+      background: rgba(102, 126, 234, 0.1);
+      border-radius: 15px;
+      font-size: 14px;
+      color: #5F5E5A;
+    }
+    
+    #gameOver {
+      display: none;
+    }
+    
+    .particle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: white;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    
+    @keyframes particle-float {
+      0% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-100px) scale(0);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <div id="hud">
+      <div id="score">Score: 0</div>
+      <div id="highScore">Record: 0</div>
+    </div>
+    <div id="player"></div>
+    
+    <div id="startScreen">
+      <div class="menu">
+        <h1>🎮 Esquive!</h1>
+        <p>Déplace la balle pour éviter les obstacles qui tombent. Le jeu s'accélère progressivement !</p>
+        <button onclick="startGame()">Commencer</button>
+        <div class="controls">
+          📱 Mobile: Glisse ton doigt<br>
+          🖱️ PC: Déplace la souris
+        </div>
+      </div>
+    </div>
+    
+    <div id="gameOver">
+      <div class="menu">
+        <h2>Game Over!</h2>
+        <div class="stats">
+          <div class="stat-box">
+            <div class="stat-label">Score</div>
+            <div class="stat-value" id="finalScore">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Record</div>
+            <div class="stat-value" id="finalHighScore">0</div>
+          </div>
+        </div>
+        <button onclick="restartGame()">Rejouer</button>
+        <button class="secondary-btn" onclick="backToMenu()">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const game = document.getElementById('game');
+    const player = document.getElementById('player');
+    const scoreEl = document.getElementById('score');
+    const highScoreEl = document.getElementById('highScore');
+    const gameOverEl = document.getElementById('gameOver');
+    const startScreenEl = document.getElementById('startScreen');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalHighScoreEl = document.getElementById('finalHighScore');
+
+    let playerX = window.innerWidth / 2;
+    let obstacles = [];
+    let bonuses = [];
+    let score = 0;
+    let highScore = localStorage.getItem('highScore') || 0;
+    let gameRunning = false;
+    let gameSpeed = 3;
+    let spawnRate = 90;
+    let frameCount = 0;
+    let hasShield = false;
+    let slowMotion = false;
+
+    highScoreEl.textContent = 'Record: ' + highScore;
+
+    // Créer des étoiles
+    function createStars() {
+      for (let i = 0; i < 50; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.style.left = Math.random() * 100 + '%';
+        star.style.top = Math.random() * 100 + '%';
+        star.style.width = Math.random() * 3 + 1 + 'px';
+        star.style.height = star.style.width;
+        star.style.animationDelay = Math.random() * 3 + 's';
+        game.appendChild(star);
+      }
+    }
+
+    createStars();
+
+    function updatePlayerPosition(x) {
+      playerX = Math.max(25, Math.min(window.innerWidth - 25, x));
+      player.style.left = playerX + 'px';
+    }
+
+    game.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (gameRunning && e.touches[0]) {
+        updatePlayerPosition(e.touches[0].clientX);
+      }
+    });
+
+    game.addEventListener('mousemove', (e) => {
+      if (gameRunning) {
+        updatePlayerPosition(e.clientX);
+      }
+    });
+
+    function createObstacle() {
+      const obstacle = document.createElement('div');
+      obstacle.className = 'obstacle';
+      obstacle.style.left = Math.random() * (window.innerWidth - 55) + 'px';
+      obstacle.style.top = '-55px';
+      game.appendChild(obstacle);
+      obstacles.push({
+        el: obstacle,
+        y: -55,
+        x: parseFloat(obstacle.style.left)
+      });
+    }
+    
+    function createBonus() {
+      const types = [
+        { class: 'bonus-shield', emoji: '🛡️', type: 'shield' },
+        { class: 'bonus-slow', emoji: '⏰', type: 'slow' },
+        { class: 'bonus-points', emoji: '⭐', type: 'points' }
+      ];
+      
+      const bonusType = types[Math.floor(Math.random() * types.length)];
+      const bonus = document.createElement('div');
+      bonus.className = 'bonus ' + bonusType.class;
+      bonus.textContent = bonusType.emoji;
+      bonus.style.left = Math.random() * (window.innerWidth - 45) + 'px';
+      bonus.style.top = '-45px';
+      game.appendChild(bonus);
+      bonuses.push({
+        el: bonus,
+        y: -45,
+        x: parseFloat(bonus.style.left),
+        type: bonusType.type
+      });
+    }
+    
+    function checkBonusCollision(bonus) {
+      const playerRect = player.getBoundingClientRect();
+      const bonusRect = bonus.el.getBoundingClientRect();
+      
+      return !(playerRect.right < bonusRect.left || 
+               playerRect.left > bonusRect.right || 
+               playerRect.bottom < bonusRect.top || 
+               playerRect.top > bonusRect.bottom);
+    }
+    
+    function activateBonus(type) {
+      createParticles(playerX, window.innerHeight - 100);
+      
+      if (type === 'shield') {
+        hasShield = true;
+        player.classList.add('shield-active');
+        setTimeout(() => {
+          hasShield = false;
+          player.classList.remove('shield-active');
+        }, 5000);
+      } else if (type === 'slow') {
+        slowMotion = true;
+        setTimeout(() => {
+          slowMotion = false;
+        }, 4000);
+      } else if (type === 'points') {
+        score += 10;
+        scoreEl.textContent = 'Score: ' + score;
+      }
+    }
+
+    function checkCollision(obs) {
+      const playerRect = player.getBoundingClientRect();
+      const obsRect = obs.el.getBoundingClientRect();
+      
+      const buffer = 5;
+      return !(playerRect.right - buffer < obsRect.left || 
+               playerRect.left + buffer > obsRect.right || 
+               playerRect.bottom - buffer < obsRect.top || 
+               playerRect.top + buffer > obsRect.bottom);
+    }
+
+    function createParticles(x, y) {
+      for (let i = 0; i < 10; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        particle.style.left = x + 'px';
+        particle.style.top = y + 'px';
+        particle.style.animation = 'particle-float 1s ease-out forwards';
+        particle.style.animationDelay = Math.random() * 0.1 + 's';
+        game.appendChild(particle);
+        setTimeout(() => particle.remove(), 1000);
+      }
+    }
+
+    function gameLoop() {
+      if (!gameRunning) return;
+      
+      frameCount++;
+      
+      // Ralentir aussi le spawn pendant le slow motion
+      const currentSpawnRate = slowMotion ? spawnRate * 1.5 : spawnRate;
+      
+      if (frameCount % currentSpawnRate === 0) {
+        createObstacle();
+      }
+      
+      // Créer un bonus aléatoirement (environ tous les 8 secondes)
+      if (frameCount % 480 === 0 && Math.random() > 0.3) {
+        createBonus();
+      }
+      
+      const currentSpeed = slowMotion ? gameSpeed * 0.5 : gameSpeed;
+      
+      // Gérer les obstacles
+      obstacles = obstacles.filter(obs => {
+        obs.y += currentSpeed;
+        obs.el.style.top = obs.y + 'px';
+        
+        if (checkCollision(obs)) {
+          if (hasShield) {
+            // Le bouclier absorbe le coup
+            hasShield = false;
+            player.classList.remove('shield-active');
+            obs.el.remove();
+            createParticles(obs.x + 25, obs.y);
+            return false;
+          } else {
+            createParticles(playerX, window.innerHeight - 100);
+            endGame();
+            return false;
+          }
+        }
+        
+        if (obs.y > window.innerHeight) {
+          obs.el.remove();
+          score++;
+          scoreEl.textContent = 'Score: ' + score;
+          
+          if (score % 5 === 0) {
+            createParticles(playerX, window.innerHeight - 100);
+          }
+          
+          if (score % 10 === 0) {
+            gameSpeed += 0.4;
+            spawnRate = Math.max(40, spawnRate - 4);
+          }
+          
+          return false;
+        }
+        
+        return true;
+      });
+      
+      // Gérer les bonus
+      bonuses = bonuses.filter(bonus => {
+        bonus.y += currentSpeed * 0.7;
+        bonus.el.style.top = bonus.y + 'px';
+        
+        if (checkBonusCollision(bonus)) {
+          activateBonus(bonus.type);
+          bonus.el.remove();
+          return false;
+        }
+        
+        if (bonus.y > window.innerHeight) {
+          bonus.el.remove();
+          return false;
+        }
+        
+        return true;
+      });
+      
+      requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+      gameRunning = false;
+      finalScoreEl.textContent = score;
+      
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('highScore', highScore);
+        highScoreEl.textContent = 'Record: ' + highScore;
+      }
+      
+      finalHighScoreEl.textContent = highScore;
+      gameOverEl.style.display = 'flex';
+    }
+
+    function startGame() {
+      startScreenEl.style.display = 'none';
+      resetGame();
+      gameRunning = true;
+      gameLoop();
+    }
+
+    function restartGame() {
+      gameOverEl.style.display = 'none';
+      resetGame();
+      gameRunning = true;
+      gameLoop();
+    }
+
+    function backToMenu() {
+      gameOverEl.style.display = 'none';
+      startScreenEl.style.display = 'flex';
+      resetGame();
+    }
+
+    function resetGame() {
+      // Nettoyer tous les obstacles existants
+      obstacles.forEach(obs => {
+        if (obs.el && obs.el.parentNode) {
+          obs.el.remove();
+        }
+      });
+      
+      // Nettoyer tous les bonus existants
+      bonuses.forEach(bonus => {
+        if (bonus.el && bonus.el.parentNode) {
+          bonus.el.remove();
+        }
+      });
+      
+      // Nettoyer aussi tous les obstacles qui pourraient rester dans le DOM
+      document.querySelectorAll('.obstacle').forEach(el => el.remove());
+      document.querySelectorAll('.bonus').forEach(el => el.remove());
+      
+      obstacles = [];
+      bonuses = [];
+      score = 0;
+      gameSpeed = 3;
+      spawnRate = 90;
+      frameCount = 0;
+      hasShield = false;
+      slowMotion = false;
+      player.classList.remove('shield-active');
+      scoreEl.textContent = 'Score: 0';
+      playerX = window.innerWidth / 2;
+      player.style.left = playerX + 'px';
+    }
+  </script>
+</body>
+</html>
